@@ -1,0 +1,1178 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spinner Pengacak Nama Interaktif</title>
+
+    <!-- Memuat Tailwind CSS via CDN untuk styling responsif dan modern -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Memuat FontAwesome via CDN untuk ikon antarmuka -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <!-- Memuat Google Fonts (Plus Jakarta Sans) agar tipografi tegas, besar, dan nyaman dibaca -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Konfigurasi Kustom Tailwind & CSS Tambahan -->
+    <style>
+        /* Mengatur font utama ke Plus Jakarta Sans */
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background: radial-gradient(circle at top left, #1e1b4b, #0f172a 55%, #3b0764 100%);
+            min-height: 100vh;
+            color: #f8fafc;
+            overflow-x: hidden;
+        }
+
+        /* Kustomisasi Scrollbar pada Textarea agar serasi dengan tema gelap */
+        textarea::-webkit-scrollbar {
+            width: 10px;
+        }
+        textarea::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.5);
+            border-radius: 8px;
+        }
+        textarea::-webkit-scrollbar-thumb {
+            background: rgba(139, 92, 246, 0.6);
+            border-radius: 8px;
+        }
+        textarea::-webkit-scrollbar-thumb:hover {
+            background: rgba(167, 139, 250, 0.9);
+        }
+
+        /* Animasi denyut cahaya pada tombol PUTAR */
+        @keyframes pulseGlow {
+            0%, 100% {
+                box-shadow: 0 0 20px rgba(236, 72, 153, 0.6), 0 0 40px rgba(139, 92, 246, 0.4);
+                transform: scale(1);
+            }
+            50% {
+                box-shadow: 0 0 30px rgba(236, 72, 153, 0.9), 0 0 60px rgba(6, 182, 212, 0.6);
+                transform: scale(1.03);
+            }
+        }
+
+        .btn-spin-glow:not(:disabled) {
+            animation: pulseGlow 2.2s infinite ease-in-out;
+        }
+
+        /* Animasi getaran jarum penunjuk saat melewati batas segmen */
+        @keyframes pointerTick {
+            0% { transform: translateY(-50%) rotate(0deg); }
+            40% { transform: translateY(-50%) rotate(-24deg); }
+            100% { transform: translateY(-50%) rotate(0deg); }
+        }
+
+        .pointer-tick {
+            animation: pointerTick 0.12s ease-out;
+        }
+
+        /* Animasi Pop-Up untuk Modal Pemenang */
+        @keyframes modalPop {
+            0% {
+                opacity: 0;
+                transform: scale(0.75) translateY(20px);
+            }
+            100% {
+                opacity: 1;
+                transform: scale(1) translateY(0);
+            }
+        }
+
+        .animate-modal-pop {
+            animation: modalPop 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        /* Canvas Konfeti layar penuh yang tidak menghalangi klik */
+        #confettiCanvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 60;
+        }
+
+        /* Styling khusus saat Kotak Spinner dalam mode Fullscreen (Native API maupun Fallback CSS) */
+        #spinnerCard:fullscreen,
+        #spinnerCard:-webkit-full-screen,
+        #spinnerCard.is-fullscreen-fallback {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            max-width: none;
+            max-height: none;
+            border-radius: 0;
+            border: none;
+            margin: 0;
+            padding: 1.5rem 2rem;
+            background: radial-gradient(circle at center, #1e1b4b 0%, #0f172a 60%, #3b0764 100%);
+            z-index: 45;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            align-items: center;
+            overflow-y: auto;
+        }
+
+        /* Memperbesar wadah roda spinner agar megah dan proporsional saat layar penuh */
+        #spinnerCard:fullscreen #wheelWrapper,
+        #spinnerCard:-webkit-full-screen #wheelWrapper,
+        #spinnerCard.is-fullscreen-fallback #wheelWrapper {
+            width: min(72vh, 84vw);
+            height: min(72vh, 84vw);
+            max-width: 760px;
+            max-height: 760px;
+            margin: auto 0;
+        }
+    </style>
+</head>
+<body class="antialiased selection:bg-pink-500 selection:text-white flex flex-col justify-between">
+
+    <!-- =====================================================================
+         BAGIAN HEADER / NAVIGASI ATAS
+         ===================================================================== -->
+    <header class="w-full border-b border-white/10 bg-slate-950/40 backdrop-blur-md sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-wrap items-center justify-between gap-4">
+            <!-- Logo & Judul Aplikasi -->
+            <div class="flex items-center gap-3.5">
+                <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-cyan-400 via-purple-600 to-pink-500 flex items-center justify-center shadow-lg shadow-purple-500/30">
+                    <i class="fa-solid fa-dharmachakra text-2xl text-white animate-spin" style="animation-duration: 12s;"></i>
+                </div>
+                <div>
+                    <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight bg-gradient-to-r from-cyan-300 via-white to-pink-300 bg-clip-text text-transparent">
+                        Roda Undian Nama
+                    </h1>
+                    <p class="text-sm sm:text-base text-slate-300">Acak pemenang secara adil, cepat & penuh warna</p>
+                </div>
+            </div>
+
+            <!-- Kontrol Suara & Status -->
+            <div class="flex items-center gap-3">
+                <button id="toggleVoiceBtn" type="button"
+                    class="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-base font-semibold transition active:scale-95"
+                    title="Aktifkan atau Matikan Pembacaan Nama Pemenang (Suara Vokal)">
+                    <i id="voiceIcon" class="fa-solid fa-microphone-lines text-pink-400 text-lg"></i>
+                    <span id="voiceLabel" class="hidden sm:inline">Baca Nama</span>
+                </button>
+
+                <button id="toggleSoundBtn" type="button"
+                    class="flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-base font-semibold transition active:scale-95"
+                    title="Aktifkan atau Matikan Efek Suara">
+                    <i id="soundIcon" class="fa-solid fa-volume-high text-cyan-400 text-lg"></i>
+                    <span id="soundLabel" class="hidden sm:inline">Suara Aktif</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- =====================================================================
+         KONTEN UTAMA (GRID 2 KOLOM: RODA SPINNER & PANEL INPUT DAFTAR NAMA)
+         ===================================================================== -->
+    <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-grow">
+        
+        <!-- Kotak Notifikasi Pesan Singkat (Pengganti alert()) -->
+        <div id="toastNotification" class="hidden fixed bottom-6 right-6 z-50 max-w-md bg-slate-900/95 border border-cyan-400/50 text-white px-5 py-4 rounded-2xl shadow-2xl backdrop-blur-md flex items-center gap-3 transition-all">
+            <i class="fa-solid fa-circle-info text-cyan-400 text-xl"></i>
+            <span id="toastMessage" class="text-base font-medium">Pesan notifikasi</span>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+
+            <!-- KOLOM KIRI (7 Kolom pada Desktop): Area Roda Spinner (Dapat di-Fullscreen) -->
+            <section id="spinnerCard" class="lg:col-span-7 relative bg-white/10 backdrop-blur-md border border-white/20 rounded-3xl p-6 sm:p-8 shadow-2xl flex flex-col items-center transition-all">
+                
+                <!-- Baris Kontrol Atas pada Kotak Spinner (Tombol Fullscreen di Pojok Kanan Atas) -->
+                <div class="w-full flex items-center justify-between gap-3 mb-2 z-20">
+                    <span id="fullscreenBadge" class="hidden items-center gap-2 px-3.5 py-1.5 rounded-full bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 text-sm sm:text-base font-bold">
+                        <i class="fa-solid fa-display"></i> Mode Layar Penuh
+                    </span>
+                    <div class="ml-auto">
+                        <button id="fullscreenBtn" type="button"
+                            class="flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-slate-900/75 hover:bg-indigo-600/80 border border-white/25 hover:border-cyan-300/60 text-white font-bold text-sm sm:text-base shadow-lg transition active:scale-95"
+                            title="Tampilkan kotak spinner dalam layar penuh">
+                            <i id="fullscreenIcon" class="fa-solid fa-expand text-cyan-300 text-lg"></i>
+                            <span id="fullscreenLabel">Fullscreen</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Pembungkus Roda Canvas dan Jarum Penunjuk -->
+                <div id="wheelWrapper" class="relative w-full max-w-[500px] aspect-square flex items-center justify-center my-2 select-none">
+                    
+                    <!-- Cahaya Latar Belakang Roda -->
+                    <div class="absolute inset-4 rounded-full bg-gradient-to-tr from-cyan-500/25 via-purple-500/25 to-pink-500/25 blur-2xl pointer-events-none"></div>
+
+                    <!-- Canvas Utama Roda Spinner -->
+                    <canvas id="wheelCanvas" class="w-full h-full rounded-full drop-shadow-[0_15px_30px_rgba(0,0,0,0.6)] cursor-pointer transition-transform"></canvas>
+
+                    <!-- Tombol Tengah Roda (Dekoratif & Klik Cepat Putar) -->
+                    <button id="centerSpinBtn" type="button" aria-label="Putar Roda"
+                        class="absolute w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-gradient-to-b from-slate-800 to-slate-950 border-4 border-white shadow-[0_0_20px_rgba(0,0,0,0.8)] flex items-center justify-center text-white font-extrabold text-sm sm:text-base tracking-wider hover:scale-105 active:scale-95 transition z-10">
+                        PUTAR
+                    </button>
+
+                    <!-- Jarum Penunjuk (Pointer) di Sisi Kanan Roda (Posisi Sudut 0 Radian) -->
+                    <div id="wheelPointer" class="absolute -right-3 sm:-right-4 top-1/2 -translate-y-1/2 z-20 pointer-events-none drop-shadow-[0_4px_10px_rgba(0,0,0,0.7)]">
+                        <svg width="48" height="44" viewBox="0 0 48 44" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M2 22L44 4V40L2 22Z" fill="#FACC15" stroke="#FFFFFF" stroke-width="3" stroke-linejoin="round"/>
+                            <circle cx="36" cy="22" r="4" fill="#1E1B4B"/>
+                        </svg>
+                    </div>
+                </div>
+
+                <!-- Tombol Aksi Utama untuk Memutar Roda -->
+                <div class="w-full max-w-md mt-6 flex flex-col items-center gap-3">
+                    <button id="spinBtn" type="button"
+                        class="btn-spin-glow w-full py-4 px-8 rounded-2xl bg-gradient-to-r from-pink-600 via-purple-600 to-cyan-500 hover:from-pink-500 hover:via-purple-500 hover:to-cyan-400 disabled:opacity-50 disabled:cursor-not-allowed text-white font-extrabold text-xl sm:text-2xl tracking-wide shadow-xl flex items-center justify-center gap-3 transition active:scale-95">
+                        <i class="fa-solid fa-play"></i>
+                        <span>PUTAR SEKARANG</span>
+                    </button>
+                    <p class="text-sm sm:text-base text-slate-300 text-center">
+                        <i class="fa-regular fa-hand-pointer mr-1 text-cyan-400"></i> Klik roda atau tombol di atas untuk mengacak nama
+                    </p>
+                </div>
+
+                <!-- =====================================================================
+                     MODAL PEMENANG (Ditempatkan di dalam #spinnerCard agar tetap tampil saat Fullscreen)
+                     ===================================================================== -->
+                <div id="winnerModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md">
+                    <div class="animate-modal-pop relative w-full max-w-lg rounded-3xl bg-gradient-to-b from-indigo-900 via-purple-900 to-slate-900 border-2 border-amber-400/70 p-6 sm:p-8 text-center shadow-[0_0_60px_rgba(250,204,21,0.35)]">
+                        
+                        <!-- Ikon Piala -->
+                        <div class="w-20 h-20 mx-auto mb-4 rounded-full bg-gradient-to-tr from-amber-500 to-yellow-300 flex items-center justify-center shadow-lg shadow-amber-500/40">
+                            <i class="fa-solid fa-trophy text-4xl text-slate-950"></i>
+                        </div>
+
+                        <p class="text-lg sm:text-xl font-bold uppercase tracking-widest text-cyan-300 mb-2">
+                            Selamat Kepada Pemenang!
+                        </p>
+
+                        <!-- Nama Pemenang dengan Ukuran Sangat Besar -->
+                        <div class="my-5 py-5 px-4 rounded-2xl bg-slate-950/60 border border-white/15">
+                            <h3 id="winnerNameDisplay" class="text-3xl sm:text-5xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-white to-cyan-200 break-words leading-tight">
+                                Nama Pemenang
+                            </h3>
+                        </div>
+
+                        <!-- Tombol Aksi Modal -->
+                        <div class="flex flex-col sm:flex-row gap-3 mt-6">
+                            <button id="closeModalBtn" type="button"
+                                class="flex-1 py-3.5 px-5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-white font-bold text-lg flex items-center justify-center gap-2 transition active:scale-95">
+                                <i class="fa-solid fa-xmark"></i>
+                                <span>Tutup</span>
+                            </button>
+
+                            <button id="removeWinnerBtn" type="button"
+                                class="flex-1 py-3.5 px-5 rounded-xl bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-500 hover:to-pink-500 text-white font-bold text-lg shadow-lg flex items-center justify-center gap-2 transition active:scale-95">
+                                <i class="fa-solid fa-user-minus"></i>
+                                <span>Hapus Nama Ini & Lanjut</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Canvas Khusus Efek Konfeti Perayaan (Di dalam #spinnerCard agar terlihat saat Fullscreen) -->
+                <canvas id="confettiCanvas"></canvas>
+            </section>
+
+            <!-- KOLOM KANAN (5 Kolom pada Desktop): Panel Input & Pengaturan Daftar Nama -->
+            <section class="lg:col-span-5 bg-white/10 backdrop-blur-md border border-white/20 rounded-3xl p-6 sm:p-8 shadow-2xl flex flex-col gap-5">
+                
+                <!-- Header Panel Daftar Nama & Penghitung Peserta -->
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2.5">
+                        <i class="fa-solid fa-list-ul text-cyan-400 text-xl"></i>
+                        <h2 class="text-xl sm:text-2xl font-bold text-white">Daftar Peserta</h2>
+                    </div>
+                    <span class="px-3.5 py-1.5 rounded-full bg-purple-600/50 border border-purple-400/40 text-base font-bold text-cyan-200 flex items-center gap-2">
+                        <i class="fa-solid fa-users text-sm"></i>
+                        <span id="participantCount">0</span> Nama
+                    </span>
+                </div>
+
+                <!-- Instruksi Singkat Paste -->
+                <p class="text-base text-slate-200 leading-relaxed">
+                    Tempel (<span class="font-semibold text-cyan-300">Paste</span>) atau ketik daftar nama di bawah ini. Pisahkan setiap nama dengan baris baru (<kbd class="px-2 py-0.5 bg-slate-800 rounded border border-slate-600 text-sm">Enter</kbd>).
+                </p>
+
+                <!-- Tombol Utilitas Daftar (Acak Urutan, Contoh Data, Bersihkan) -->
+                <div class="grid grid-cols-3 gap-2.5">
+                    <button id="shuffleBtn" type="button"
+                        class="py-2.5 px-3 rounded-xl bg-indigo-600/70 hover:bg-indigo-500 border border-indigo-400/30 text-white font-semibold text-sm sm:text-base flex items-center justify-center gap-2 transition active:scale-95"
+                        title="Acak posisi nama di dalam daftar">
+                        <i class="fa-solid fa-shuffle text-cyan-300"></i>
+                        <span>Acak</span>
+                    </button>
+
+                    <button id="sampleBtn" type="button"
+                        class="py-2.5 px-3 rounded-xl bg-emerald-600/70 hover:bg-emerald-500 border border-emerald-400/30 text-white font-semibold text-sm sm:text-base flex items-center justify-center gap-2 transition active:scale-95"
+                        title="Isi dengan contoh daftar nama">
+                        <i class="fa-solid fa-wand-magic-sparkles text-amber-200"></i>
+                        <span>Contoh</span>
+                    </button>
+
+                    <button id="clearBtn" type="button"
+                        class="py-2.5 px-3 rounded-xl bg-rose-600/70 hover:bg-rose-500 border border-rose-400/30 text-white font-semibold text-sm sm:text-base flex items-center justify-center gap-2 transition active:scale-95"
+                        title="Hapus semua nama">
+                        <i class="fa-solid fa-trash-can text-rose-200"></i>
+                        <span>Bersihkan</span>
+                    </button>
+                </div>
+
+                <!-- Area Input Textarea Besar untuk Paste Daftar Nama -->
+                <div class="relative">
+                    <textarea id="namesInput" rows="10"
+                        placeholder="Masukkan daftar nama di sini...&#10;Contoh:&#10;Budi Santoso&#10;Siti Aminah&#10;Andi Wijaya"
+                        class="w-full rounded-2xl bg-slate-950/75 border-2 border-white/15 focus:border-cyan-400 focus:ring-4 focus:ring-cyan-400/20 outline-none p-4 text-lg sm:text-xl leading-relaxed text-white placeholder-slate-500 transition resize-y"></textarea>
+                </div>
+
+                <!-- Pengaturan Tambahan: Hapus Otomatis Pemenang Setelah Terpilih -->
+                <label class="flex items-center gap-3.5 p-3.5 rounded-2xl bg-slate-900/60 border border-white/10 cursor-pointer hover:bg-slate-900/80 transition select-none">
+                    <input id="autoRemoveCheckbox" type="checkbox"
+                        class="w-6 h-6 rounded-lg accent-pink-500 cursor-pointer">
+                    <span class="text-base sm:text-lg font-medium text-slate-100">
+                        Hapus pemenang dari daftar setelah terpilih
+                    </span>
+                </label>
+
+                <!-- Riwayat Pemenang Sebelumnya (Jika ada) -->
+                <div id="historySection" class="hidden pt-2 border-t border-white/10">
+                    <div class="flex items-center justify-between mb-2">
+                        <h3 class="text-base font-bold text-amber-300 flex items-center gap-2">
+                            <i class="fa-solid fa-trophy"></i> Riwayat Pemenang
+                        </h3>
+                        <button id="clearHistoryBtn" type="button" class="text-sm text-slate-400 hover:text-white underline">
+                            Reset Riwayat
+                        </button>
+                    </div>
+                    <ol id="winnerHistoryList" class="list-decimal list-inside space-y-1 text-base text-slate-200 max-h-32 overflow-y-auto pr-2"></ol>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <!-- =====================================================================
+         FOOTER SEDERHANA
+         ===================================================================== -->
+    <footer class="w-full py-4 text-center text-sm sm:text-base text-slate-400 border-t border-white/10 bg-slate-950/30">
+        <p>Spinner Pengacak Nama &bull; Siap digunakan untuk undian, kuis, dan pembagian kelompok</p>
+    </footer>
+
+    <!-- =====================================================================
+         JAVASCRIPT LOGIKA SPINNER, AUDIO, KONFETI & INTERAKSI PENGGUNA
+         ===================================================================== -->
+    <script>
+        /**
+         * 1. INISIALISASI ELEMEN DOM & VARIABEL STATE APLIKASI
+         */
+        const spinnerCard = document.getElementById('spinnerCard');
+        const fullscreenBtn = document.getElementById('fullscreenBtn');
+        const fullscreenIcon = document.getElementById('fullscreenIcon');
+        const fullscreenLabel = document.getElementById('fullscreenLabel');
+        const fullscreenBadge = document.getElementById('fullscreenBadge');
+
+        const wheelCanvas = document.getElementById('wheelCanvas');
+        const ctx = wheelCanvas.getContext('2d');
+        const wheelWrapper = document.getElementById('wheelWrapper');
+        const wheelPointer = document.getElementById('wheelPointer');
+        const spinBtn = document.getElementById('spinBtn');
+        const centerSpinBtn = document.getElementById('centerSpinBtn');
+
+        const namesInput = document.getElementById('namesInput');
+        const participantCount = document.getElementById('participantCount');
+        const shuffleBtn = document.getElementById('shuffleBtn');
+        const sampleBtn = document.getElementById('sampleBtn');
+        const clearBtn = document.getElementById('clearBtn');
+        const autoRemoveCheckbox = document.getElementById('autoRemoveCheckbox');
+
+        const toggleSoundBtn = document.getElementById('toggleSoundBtn');
+        const soundIcon = document.getElementById('soundIcon');
+        const soundLabel = document.getElementById('soundLabel');
+
+        const toggleVoiceBtn = document.getElementById('toggleVoiceBtn');
+        const voiceIcon = document.getElementById('voiceIcon');
+        const voiceLabel = document.getElementById('voiceLabel');
+
+        const winnerModal = document.getElementById('winnerModal');
+        const winnerNameDisplay = document.getElementById('winnerNameDisplay');
+        const closeModalBtn = document.getElementById('closeModalBtn');
+        const removeWinnerBtn = document.getElementById('removeWinnerBtn');
+
+        const historySection = document.getElementById('historySection');
+        const winnerHistoryList = document.getElementById('winnerHistoryList');
+        const clearHistoryBtn = document.getElementById('clearHistoryBtn');
+
+        const toastNotification = document.getElementById('toastNotification');
+        const toastMessage = document.getElementById('toastMessage');
+
+        // Contoh daftar nama bawaan agar roda langsung siap dicoba
+        const DEFAULT_NAMES = [
+            'Budi Santoso',
+            'Siti Aminah',
+            'Andi Wijaya',
+            'Dewi Lestari',
+            'Rizky Pratama',
+            'Putri Maharani',
+            'Fajar Nugroho',
+            'Nadia Kusuma'
+        ];
+
+        // Palet warna cerah yang kontras dengan latar biru tua & ungu
+        const SEGMENT_COLORS = [
+            '#6366f1', // Indigo Cerah
+            '#ec4899', // Pink Neon
+            '#06b6d4', // Cyan Elektrik
+            '#8b5cf6', // Ungu Violet
+            '#f59e0b', // Kuning Emas
+            '#10b981', // Hijau Zamrud
+            '#3b82f6', // Biru Royal
+            '#f43f5e'  // Merah Mawar
+        ];
+
+        // State utama aplikasi
+        let names = [];
+        let currentAngle = 0;          // Sudut rotasi roda saat ini (dalam radian)
+        let isSpinning = false;        // Status apakah roda sedang berputar
+        let isSoundEnabled = true;     // Status suara aktif/nonaktif
+        let isVoiceEnabled = true;     // Status pembacaan nama pemenang (TTS)
+        let isFallbackFullscreen = false; // Status mode layar penuh cadangan (jika iframe membatasi Fullscreen API)
+        let lastSegmentIndex = -1;     // Melacak perpindahan segmen untuk efek bunyi klik
+        let lastTickTime = 0;          // Mencegah penumpukan suara klik saat putaran sangat cepat
+        let currentWinnerIndex = -1;   // Menyimpan indeks pemenang terakhir
+        let winnerHistory = [];        // Menyimpan daftar riwayat pemenang
+        let toastTimeout = null;
+
+        /**
+         * 2. SISTEM EFEK SUARA MENGGUNAKAN WEB AUDIO API & SPEECH SYNTHESIS
+         */
+        let audioCtx = null;
+
+        // Menginisialisasi AudioContext saat interaksi pengguna pertama kali
+        function initAudioContext() {
+            if (!audioCtx) {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                if (AudioContextClass) {
+                    audioCtx = new AudioContextClass();
+                }
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        // Efek suara desing/whoosh saat roda mulai diputar
+        function playSpinStartSound() {
+            if (!isSoundEnabled) return;
+            try {
+                initAudioContext();
+                if (!audioCtx) return;
+
+                const now = audioCtx.currentTime;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(160, now);
+                osc.frequency.exponentialRampToValueAtTime(580, now + 0.35);
+
+                gain.gain.setValueAtTime(0.01, now);
+                gain.gain.linearRampToValueAtTime(0.22, now + 0.12);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                osc.start(now);
+                osc.stop(now + 0.4);
+            } catch (e) {
+                // Abaikan jika browser memblokir audio otomatis
+            }
+        }
+
+        // Memainkan suara klik/ketukan mekanis dinamis sesuai kecepatan putaran roda
+        function playTickSound(speedRatio = 0.5) {
+            if (!isSoundEnabled) return;
+            const nowMs = performance.now();
+            // Batasi interval minimum antar-ketukan (32ms) agar suara tetap jernih saat berputar kencang
+            if (nowMs - lastTickTime < 32) return;
+            lastTickTime = nowMs;
+
+            try {
+                initAudioContext();
+                if (!audioCtx) return;
+
+                const now = audioCtx.currentTime;
+                const clampedSpeed = Math.max(0, Math.min(1, speedRatio));
+
+                // Nada lebih tinggi saat roda cepat, dan semakin berat/dalam saat melambat
+                const startFreq = 420 + clampedSpeed * 420;
+                const endFreq = 110 + clampedSpeed * 90;
+
+                // Lapisan 1: Ketukan pin roda utama
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(startFreq, now);
+                osc.frequency.exponentialRampToValueAtTime(endFreq, now + 0.048);
+
+                gain.gain.setValueAtTime(0.22, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.048);
+
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now);
+                osc.stop(now + 0.052);
+
+                // Lapisan 2: Aksen ketukan kayu/plastik tajam
+                const clickOsc = audioCtx.createOscillator();
+                const clickGain = audioCtx.createGain();
+                clickOsc.type = 'sine';
+                clickOsc.frequency.setValueAtTime(1200 + clampedSpeed * 500, now);
+                clickOsc.frequency.exponentialRampToValueAtTime(300, now + 0.02);
+
+                clickGain.gain.setValueAtTime(0.1, now);
+                clickGain.gain.exponentialRampToValueAtTime(0.001, now + 0.02);
+
+                clickOsc.connect(clickGain);
+                clickGain.connect(audioCtx.destination);
+                clickOsc.start(now);
+                clickOsc.stop(now + 0.025);
+            } catch (e) {
+                // Abaikan jika browser memblokir audio otomatis
+            }
+        }
+
+        // Memainkan fanfare kemenangan meriah saat nama pemenang terpilih
+        function playWinSound() {
+            if (!isSoundEnabled) return;
+            try {
+                initAudioContext();
+                if (!audioCtx) return;
+
+                const now = audioCtx.currentTime;
+
+                // Rangkaian melodi terompet kemenangan (C5 - E5 - G5 - C6 - G5 - C6)
+                const melody = [
+                    { freq: 523.25, time: 0.00, dur: 0.16, type: 'triangle' }, // C5
+                    { freq: 659.25, time: 0.12, dur: 0.16, type: 'triangle' }, // E5
+                    { freq: 783.99, time: 0.24, dur: 0.16, type: 'triangle' }, // G5
+                    { freq: 1046.50, time: 0.36, dur: 0.32, type: 'triangle' }, // C6
+                    { freq: 783.99, time: 0.62, dur: 0.16, type: 'triangle' }, // G5
+                    { freq: 1046.50, time: 0.78, dur: 0.75, type: 'triangle' }  // C6 panjang
+                ];
+
+                melody.forEach((note) => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    const start = now + note.time;
+
+                    osc.type = note.type;
+                    osc.frequency.setValueAtTime(note.freq, start);
+
+                    gain.gain.setValueAtTime(0.001, start);
+                    gain.gain.linearRampToValueAtTime(0.24, start + 0.025);
+                    gain.gain.exponentialRampToValueAtTime(0.001, start + note.dur);
+
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+
+                    osc.start(start);
+                    osc.stop(start + note.dur + 0.03);
+                });
+
+                // Akor harmoni lembut pengiring nada akhir (C4 + E4 + G4)
+                const chordFreqs = [261.63, 329.63, 392.00];
+                chordFreqs.forEach((freq) => {
+                    const chordOsc = audioCtx.createOscillator();
+                    const chordGain = audioCtx.createGain();
+                    const start = now + 0.78;
+
+                    chordOsc.type = 'sine';
+                    chordOsc.frequency.setValueAtTime(freq, start);
+
+                    chordGain.gain.setValueAtTime(0.001, start);
+                    chordGain.gain.linearRampToValueAtTime(0.11, start + 0.05);
+                    chordGain.gain.exponentialRampToValueAtTime(0.001, start + 0.85);
+
+                    chordOsc.connect(chordGain);
+                    chordGain.connect(audioCtx.destination);
+
+                    chordOsc.start(start);
+                    chordOsc.stop(start + 0.88);
+                });
+            } catch (e) {
+                // Abaikan error audio jika ada
+            }
+        }
+
+        // Membacakan nama pemenang menggunakan Web Speech API (Bahasa Indonesia)
+        function announceWinnerVoice(winnerName) {
+            if (!isSoundEnabled || !isVoiceEnabled) return;
+            if (!('speechSynthesis' in window)) return;
+
+            try {
+                window.speechSynthesis.cancel();
+                const utterance = new SpeechSynthesisUtterance(`Selamat kepada, ${winnerName}`);
+                utterance.lang = 'id-ID';
+                utterance.rate = 0.98;
+                utterance.pitch = 1.08;
+                utterance.volume = 1.0;
+
+                // Beri jeda 0.65 detik agar fanfare pembuka terdengar terlebih dahulu
+                setTimeout(() => {
+                    window.speechSynthesis.speak(utterance);
+                }, 650);
+            } catch (e) {
+                // Abaikan jika SpeechSynthesis tidak didukung perangkat
+            }
+        }
+
+        /**
+         * 3. KONTROL MODE LAYAR PENUH (FULLSCREEN) UNTUK KOTAK SPINNER
+         */
+        function isSpinnerFullscreenActive() {
+            return Boolean(
+                document.fullscreenElement === spinnerCard ||
+                document.webkitFullscreenElement === spinnerCard ||
+                isFallbackFullscreen
+            );
+        }
+
+        function updateFullscreenUI() {
+            const active = isSpinnerFullscreenActive();
+            if (active) {
+                fullscreenIcon.className = 'fa-solid fa-compress text-pink-400 text-lg';
+                fullscreenLabel.textContent = 'Keluar Fullscreen';
+                fullscreenBadge.classList.remove('hidden');
+                fullscreenBadge.classList.add('flex');
+            } else {
+                isFallbackFullscreen = false;
+                spinnerCard.classList.remove('is-fullscreen-fallback');
+                fullscreenIcon.className = 'fa-solid fa-expand text-cyan-300 text-lg';
+                fullscreenLabel.textContent = 'Fullscreen';
+                fullscreenBadge.classList.add('hidden');
+                fullscreenBadge.classList.remove('flex');
+            }
+            // Sesuaikan ulang ukuran canvas roda & konfeti mengikuti transisi layar penuh
+            requestAnimationFrame(() => {
+                resizeWheelCanvas();
+                resizeConfettiCanvas();
+            });
+            setTimeout(() => {
+                resizeWheelCanvas();
+                resizeConfettiCanvas();
+            }, 150);
+        }
+
+        async function toggleSpinnerFullscreen() {
+            const active = isSpinnerFullscreenActive();
+            if (!active) {
+                try {
+                    if (spinnerCard.requestFullscreen) {
+                        await spinnerCard.requestFullscreen();
+                    } else if (spinnerCard.webkitRequestFullscreen) {
+                        await spinnerCard.webkitRequestFullscreen();
+                    } else {
+                        throw new Error('Fullscreen API tidak tersedia');
+                    }
+                } catch (err) {
+                    // Fallback jika lingkungan iframe memblokir Fullscreen API bawaan browser
+                    isFallbackFullscreen = true;
+                    spinnerCard.classList.add('is-fullscreen-fallback');
+                    updateFullscreenUI();
+                }
+            } else {
+                try {
+                    if (document.fullscreenElement && document.exitFullscreen) {
+                        await document.exitFullscreen();
+                    } else if (document.webkitFullscreenElement && document.webkitExitFullscreen) {
+                        await document.webkitExitFullscreen();
+                    }
+                } catch (err) {
+                    // Abaikan error saat keluar dari Fullscreen API
+                }
+                isFallbackFullscreen = false;
+                spinnerCard.classList.remove('is-fullscreen-fallback');
+                updateFullscreenUI();
+            }
+        }
+
+        /**
+         * 4. FUNGSI NOTIFIKASI TOAST & PENGOLAHAN DAFTAR NAMA
+         */
+        function showToast(message) {
+            toastMessage.textContent = message;
+            toastNotification.classList.remove('hidden');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toastNotification.classList.add('hidden');
+            }, 3000);
+        }
+
+        // Membaca teks dari textarea, membersihkan baris kosong, dan memperbarui UI
+        function parseNamesFromInput() {
+            const rawLines = namesInput.value.split('\n');
+            names = rawLines
+                .map(line => line.trim())
+                .filter(line => line.length > 0);
+
+            participantCount.textContent = names.length;
+            spinBtn.disabled = names.length === 0 || isSpinning;
+            centerSpinBtn.disabled = names.length === 0 || isSpinning;
+
+            drawWheel();
+        }
+
+        // Mengacak urutan nama di dalam textarea (Algoritma Fisher-Yates)
+        function shuffleNamesList() {
+            if (names.length < 2) {
+                showToast('Masukkan minimal 2 nama untuk diacak urutannya.');
+                return;
+            }
+            for (let i = names.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [names[i], names[j]] = [names[j], names[i]];
+            }
+            namesInput.value = names.join('\n');
+            parseNamesFromInput();
+            showToast('Urutan daftar nama berhasil diacak!');
+        }
+
+        /**
+         * 4. MENGGAMBAR RODA SPINNER PADA HTML5 CANVAS (RESPONSIF & RETINA-READY)
+         */
+        function resizeWheelCanvas() {
+            const rect = wheelWrapper.getBoundingClientRect();
+            const size = Math.max(260, Math.floor(rect.width));
+            const dpr = window.devicePixelRatio || 1;
+
+            wheelCanvas.width = size * dpr;
+            wheelCanvas.height = size * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            drawWheel();
+        }
+
+        function drawWheel() {
+            const dpr = window.devicePixelRatio || 1;
+            const size = wheelCanvas.width / dpr;
+            const center = size / 2;
+            const radius = center - 10;
+
+            ctx.clearRect(0, 0, size, size);
+
+            // Jika daftar nama kosong, gambar roda placeholder yang rapi
+            if (names.length === 0) {
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(center, center, radius, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(30, 27, 75, 0.85)';
+                ctx.fill();
+                ctx.lineWidth = 6;
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+                ctx.stroke();
+
+                ctx.fillStyle = '#cbd5e1';
+                ctx.font = 'bold 18px "Plus Jakarta Sans", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('Masukkan daftar nama', center, center - 14);
+                ctx.fillText('di panel kanan', center, center + 14);
+                ctx.restore();
+                return;
+            }
+
+            const totalSegments = names.length;
+            const arcAngle = (Math.PI * 2) / totalSegments;
+
+            // Menggambar setiap potongan (segmen) roda
+            for (let i = 0; i < totalSegments; i++) {
+                const startAngle = currentAngle + i * arcAngle;
+                const endAngle = startAngle + arcAngle;
+
+                // Pilih warna segmen; hindari warna bersebelahan sama jika jumlah nama ganjil
+                let colorIndex = i % SEGMENT_COLORS.length;
+                if (i === totalSegments - 1 && colorIndex === 0 && totalSegments > 1) {
+                    colorIndex = 1;
+                }
+
+                ctx.save();
+                ctx.beginPath();
+                ctx.moveTo(center, center);
+                ctx.arc(center, center, radius, startAngle, endAngle);
+                ctx.closePath();
+
+                ctx.fillStyle = SEGMENT_COLORS[colorIndex];
+                ctx.fill();
+
+                // Garis pemisah antar segmen
+                ctx.lineWidth = totalSegments > 30 ? 1 : 2.5;
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+                ctx.stroke();
+
+                // Menulis nama peserta di dalam segmen secara radial
+                ctx.translate(center, center);
+                ctx.rotate(startAngle + arcAngle / 2);
+
+                ctx.textAlign = 'right';
+                ctx.textBaseline = 'middle';
+                ctx.fillStyle = '#ffffff';
+
+                // Sesuaikan ukuran font secara dinamis berdasarkan jumlah peserta dan lebar roda
+                const dynamicFontSize = Math.max(
+                    11,
+                    Math.min(22, Math.floor((radius * 0.55) / Math.max(6, totalSegments * 0.42)))
+                );
+                ctx.font = `800 ${dynamicFontSize}px "Plus Jakarta Sans", sans-serif`;
+
+                // Bayangan teks agar sangat terbaca di atas semua warna cerah
+                ctx.shadowColor = 'rgba(15, 23, 42, 0.75)';
+                ctx.shadowBlur = 4;
+                ctx.shadowOffsetX = 1;
+                ctx.shadowOffsetY = 1;
+
+                // Potong teks jika terlalu panjang agar tidak menabrak tombol tengah
+                let displayName = names[i];
+                const maxTextWidth = radius * 0.64;
+                if (ctx.measureText(displayName).width > maxTextWidth) {
+                    while (displayName.length > 2 && ctx.measureText(displayName + '…').width > maxTextWidth) {
+                        displayName = displayName.slice(0, -1);
+                    }
+                    displayName += '…';
+                }
+
+                ctx.fillText(displayName, radius - 22, 0);
+                ctx.restore();
+            }
+
+            // Bingkai luar roda yang tebal dan mengilap
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(center, center, radius, 0, Math.PI * 2);
+            ctx.lineWidth = 8;
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        /**
+         * 5. LOGIKA PUTARAN RODA (ANIMASI REQUESTANIMATIONFRAME & EASING)
+         */
+        function getSegmentIndexAtPointer(angle) {
+            if (names.length === 0) return -1;
+            const total = names.length;
+            const arc = (Math.PI * 2) / total;
+            // Jarum penunjuk berada di sisi kanan (sudut 0 radian)
+            const normalizedAngle = (( -angle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+            return Math.floor(normalizedAngle / arc) % total;
+        }
+
+        function triggerPointerBounce() {
+            wheelPointer.classList.remove('pointer-tick');
+            // Memicu reflow agar animasi CSS dapat diputar ulang dengan cepat
+            void wheelPointer.offsetWidth;
+            wheelPointer.classList.add('pointer-tick');
+        }
+
+        function spinWheel() {
+            if (isSpinning || names.length === 0) return;
+
+            initAudioContext();
+            playSpinStartSound();
+            isSpinning = true;
+            spinBtn.disabled = true;
+            centerSpinBtn.disabled = true;
+            namesInput.disabled = true;
+
+            const startAngle = currentAngle;
+            // Putar minimal 6 hingga 10 putaran penuh ditambah sudut acak
+            const extraSpins = (6 + Math.random() * 4) * Math.PI * 2;
+            const randomOffset = Math.random() * Math.PI * 2;
+            const targetAngle = startAngle + extraSpins + randomOffset;
+
+            // Durasi putaran antara 4.5 hingga 5.5 detik
+            const duration = 4500 + Math.random() * 1000;
+            const startTime = performance.now();
+
+            // Fungsi Easing Quintic Ease-Out untuk perlambatan yang sangat halus & dramatis
+            function easeOutQuint(t) {
+                return 1 - Math.pow(1 - t, 5);
+            }
+
+            function animateSpin(now) {
+                const elapsed = now - startTime;
+                const progress = Math.min(elapsed / duration, 1);
+                const easedProgress = easeOutQuint(progress);
+                // Rasio kecepatan sesaat (1.0 di awal putaran, mendekati 0.0 saat berhenti)
+                const instantSpeedRatio = Math.pow(1 - progress, 4);
+
+                currentAngle = startAngle + (targetAngle - startAngle) * easedProgress;
+
+                // Deteksi perpindahan batas segmen untuk suara klik & getaran jarum
+                const currentSeg = getSegmentIndexAtPointer(currentAngle);
+                if (currentSeg !== lastSegmentIndex) {
+                    lastSegmentIndex = currentSeg;
+                    playTickSound(instantSpeedRatio);
+                    triggerPointerBounce();
+                }
+
+                drawWheel();
+
+                if (progress < 1) {
+                    requestAnimationFrame(animateSpin);
+                } else {
+                    // Putaran selesai
+                    isSpinning = false;
+                    spinBtn.disabled = false;
+                    centerSpinBtn.disabled = false;
+                    namesInput.disabled = false;
+
+                    const winnerIndex = getSegmentIndexAtPointer(currentAngle);
+                    handleWinnerSelected(winnerIndex);
+                }
+            }
+
+            requestAnimationFrame(animateSpin);
+        }
+
+        /**
+         * 6. PENANGANAN PEMENANG, RIWAYAT & MODAL POP-UP
+         */
+        function handleWinnerSelected(index) {
+            if (index < 0 || index >= names.length) return;
+
+            currentWinnerIndex = index;
+            const winnerName = names[index];
+
+            // Tambahkan ke riwayat pemenang
+            winnerHistory.unshift(winnerName);
+            renderWinnerHistory();
+            // Tampilkan nama pada modal & mainkan efek perayaan + suara pembaca nama
+            winnerNameDisplay.textContent = winnerName;
+            winnerModal.classList.remove('hidden');
+
+            playWinSound();
+            announceWinnerVoice(winnerName);
+            launchConfetti();
+
+            // Jika opsi "Hapus pemenang otomatis" aktif, langsung hapus dari daftar
+            if (autoRemoveCheckbox.checked) {
+                removeCurrentWinner(false);
+                removeWinnerBtn.classList.add('hidden');
+            } else {
+                removeWinnerBtn.classList.remove('hidden');
+            }
+        }
+
+        function removeCurrentWinner(showFeedback = true) {
+            if (currentWinnerIndex >= 0 && currentWinnerIndex < names.length) {
+                const removedName = names[currentWinnerIndex];
+                names.splice(currentWinnerIndex, 1);
+                namesInput.value = names.join('\n');
+                currentWinnerIndex = -1;
+                parseNamesFromInput();
+
+                if (showFeedback) {
+                    showToast(`"${removedName}" telah dihapus dari daftar.`);
+                }
+            }
+        }
+
+        function renderWinnerHistory() {
+            if (winnerHistory.length === 0) {
+                historySection.classList.add('hidden');
+                return;
+            }
+            historySection.classList.remove('hidden');
+            winnerHistoryList.innerHTML = '';
+            winnerHistory.forEach((name) => {
+                const li = document.createElement('li');
+                li.className = 'py-0.5 font-medium text-slate-100';
+                li.textContent = name;
+                winnerHistoryList.appendChild(li);
+            });
+        }
+
+        /**
+         * 7. ANIMASI KONFETI SEDERHANA DI CANVAS SAAT PEMENANG TERPILIH
+         */
+        const confettiCanvas = document.getElementById('confettiCanvas');
+        const confettiCtx = confettiCanvas.getContext('2d');
+        let confettiParticles = [];
+        let confettiAnimationId = null;
+
+        function resizeConfettiCanvas() {
+            confettiCanvas.width = window.innerWidth;
+            confettiCanvas.height = window.innerHeight;
+        }
+
+        function launchConfetti() {
+            resizeConfettiCanvas();
+            confettiParticles = [];
+
+            const colors = ['#22d3ee', '#f472b6', '#facc15', '#a78bfa', '#34d399', '#fb7185'];
+            for (let i = 0; i < 130; i++) {
+                confettiParticles.push({
+                    x: Math.random() * confettiCanvas.width,
+                    y: Math.random() * confettiCanvas.height - confettiCanvas.height,
+                    w: 8 + Math.random() * 8,
+                    h: 6 + Math.random() * 6,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    speedY: 3 + Math.random() * 5,
+                    speedX: (Math.random() - 0.5) * 4,
+                    rotation: Math.random() * 360,
+                    rotationSpeed: (Math.random() - 0.5) * 10
+                });
+            }
+
+            if (confettiAnimationId) cancelAnimationFrame(confettiAnimationId);
+            animateConfetti();
+        }
+
+        function animateConfetti() {
+            confettiCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+
+            confettiParticles.forEach((p) => {
+                p.y += p.speedY;
+                p.x += p.speedX;
+                p.rotation += p.rotationSpeed;
+
+                confettiCtx.save();
+                confettiCtx.translate(p.x, p.y);
+                confettiCtx.rotate((p.rotation * Math.PI) / 180);
+                confettiCtx.fillStyle = p.color;
+                confettiCtx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+                confettiCtx.restore();
+            });
+
+            // Hapus partikel yang sudah jatuh melewati bagian bawah layar
+            confettiParticles = confettiParticles.filter(p => p.y < confettiCanvas.height + 20);
+
+            if (confettiParticles.length > 0) {
+                confettiAnimationId = requestAnimationFrame(animateConfetti);
+            } else {
+                confettiCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+            }
+        }
+
+        /**
+         * 8. EVENT LISTENERS UNTUK SELURUH KONTROL ANTARMUKA
+         */
+        // Pembaruan real-time saat pengguna mengetik atau menempel (paste) daftar nama
+        namesInput.addEventListener('input', parseNamesFromInput);
+
+        // Tombol Putar (Utama, Tengah Roda, dan Klik langsung pada Canvas)
+        spinBtn.addEventListener('click', spinWheel);
+        centerSpinBtn.addEventListener('click', spinWheel);
+        wheelCanvas.addEventListener('click', spinWheel);
+
+        // Tombol & Event Listener Fullscreen Kotak Spinner
+        fullscreenBtn.addEventListener('click', toggleSpinnerFullscreen);
+
+        document.addEventListener('fullscreenchange', updateFullscreenUI);
+        document.addEventListener('webkitfullscreenchange', updateFullscreenUI);
+
+        // Mendukung tombol ESC untuk keluar dari mode fallback fullscreen
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && isFallbackFullscreen) {
+                toggleSpinnerFullscreen();
+            }
+        });
+
+        // Tombol Utilitas Daftar Nama
+        shuffleBtn.addEventListener('click', shuffleNamesList);
+
+        sampleBtn.addEventListener('click', () => {
+            if (isSpinning) return;
+            namesInput.value = DEFAULT_NAMES.join('\n');
+            parseNamesFromInput();
+            showToast('Contoh daftar nama berhasil dimuat!');
+        });
+
+        clearBtn.addEventListener('click', () => {
+            if (isSpinning) return;
+            namesInput.value = '';
+            parseNamesFromInput();
+            namesInput.focus();
+            showToast('Daftar nama telah dibersihkan.');
+        });
+
+        // Tombol Toggle Suara (Mute/Unmute)
+        toggleSoundBtn.addEventListener('click', () => {
+            isSoundEnabled = !isSoundEnabled;
+            if (isSoundEnabled) {
+                soundIcon.className = 'fa-solid fa-volume-high text-cyan-400 text-lg';
+                soundLabel.textContent = 'Suara Aktif';
+                initAudioContext();
+                playTickSound(0.7);
+            } else {
+                soundIcon.className = 'fa-solid fa-volume-xmark text-rose-400 text-lg';
+                soundLabel.textContent = 'Suara Mati';
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.cancel();
+                }
+            }
+        });
+
+        // Tombol Toggle Pembacaan Nama Pemenang (Text-to-Speech)
+        toggleVoiceBtn.addEventListener('click', () => {
+            isVoiceEnabled = !isVoiceEnabled;
+            if (isVoiceEnabled) {
+                voiceIcon.className = 'fa-solid fa-microphone-lines text-pink-400 text-lg';
+                voiceLabel.textContent = 'Baca Nama';
+                showToast('Pembacaan suara nama pemenang diaktifkan.');
+            } else {
+                voiceIcon.className = 'fa-solid fa-microphone-lines-slash text-slate-400 text-lg';
+                voiceLabel.textContent = 'Baca Mati';
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.cancel();
+                }
+                showToast('Pembacaan suara nama pemenang dimatikan.');
+            }
+        });
+
+        // Kontrol Modal Pemenang
+        closeModalBtn.addEventListener('click', () => {
+            winnerModal.classList.add('hidden');
+        });
+
+        removeWinnerBtn.addEventListener('click', () => {
+            removeCurrentWinner(true);
+            winnerModal.classList.add('hidden');
+        });
+
+        // Tutup modal jika mengklik area gelap di luar kotak modal
+        winnerModal.addEventListener('click', (e) => {
+            if (e.target === winnerModal) {
+                winnerModal.classList.add('hidden');
+            }
+        });
+
+        // Reset Riwayat Pemenang
+        clearHistoryBtn.addEventListener('click', () => {
+            winnerHistory = [];
+            renderWinnerHistory();
+            showToast('Riwayat pemenang telah direset.');
+        });
+
+        // Penyesuaian ukuran canvas saat jendela browser diubah ukurannya
+        window.addEventListener('resize', () => {
+            resizeWheelCanvas();
+            resizeConfettiCanvas();
+        });
+
+        // Inisialisasi awal saat halaman selesai dimuat
+        window.addEventListener('DOMContentLoaded', () => {
+            namesInput.value = DEFAULT_NAMES.join('\n');
+            resizeWheelCanvas();
+            resizeConfettiCanvas();
+            parseNamesFromInput();
+        });
+    </script>
+</body>
+</html>
